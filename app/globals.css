@@ -163,6 +163,14 @@ input[type="range"] { width: 100%; margin: 12px 0 5px; accent-color: var(--purpl
 .export-button:disabled { background: #29292e; color: #65636c; box-shadow: none; cursor: not-allowed; }
 .export-note { margin: 10px auto 0; color: #64626b; text-align: center; font-size: 9px; }
 .export-note strong { color: #aaa8b0; }
+.android-tip {
+  max-width: 580px; margin: 14px auto 0; padding: 13px 15px;
+  border: 1px solid rgba(154,128,255,.3); border-radius: 11px;
+  background: rgba(154,128,255,.07);
+}
+.android-tip strong { color: #c7b9ff; font-size: 10px; text-transform: uppercase; letter-spacing: .06em; }
+.android-tip p { margin: 6px 0 0; color: #898791; font-size: 9px; line-height: 1.55; }
+.android-tip b { color: #bbb9c2; }
 
 .how { width: min(1050px, calc(100% - 40px)); margin: 0 auto 100px; display: grid; grid-template-columns: .8fr 1.2fr; gap: 80px; align-items: end; }
 .how-copy h2 { margin: 13px 0 18px; font: 400 44px/1.05 Georgia, serif; letter-spacing: -.045em; }

@@ -21,7 +21,7 @@ type Tool = "color" | "hide" | "reveal";
 type PreviewMode = "feed" | "reveal";
 
 const MAX_WORKING_EDGE = 1400;
-const EXPORT_EDGE = 2400;
+const EXPORT_EDGE = 2432;
 
 function drawEmptyPreview(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext("2d");
@@ -61,6 +61,7 @@ export default function Home() {
   const [hiddenPercent, setHiddenPercent] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [exportReady, setExportReady] = useState(false);
   const [analyticsConsent, setAnalyticsConsent] = useState<AnalyticsConsent | null>(() => getAnalyticsConsent());
 
   useEffect(() => {
@@ -136,6 +137,7 @@ export default function Home() {
         setMode("feed");
         setTool("color");
         setHiddenPercent(0);
+        setExportReady(false);
         trackEvent("image_upload", {
           file_type: file.type || "unknown",
           file_size_mb: Number((file.size / 1_000_000).toFixed(1)),
@@ -296,6 +298,7 @@ export default function Home() {
       link.download = `holdpic-${fileName.replace(/\.[^.]+$/, "") || "reveal"}.png`;
       link.href = URL.createObjectURL(blob);
       link.click();
+      setExportReady(true);
       trackEvent("png_export", {
         hidden_percent: hiddenPercent,
         export_width: width,
@@ -432,6 +435,12 @@ export default function Home() {
             <span>{exporting ? "Preparando PNG…" : "Baixar PNG para o X"}</span><b>↓</b>
           </button>
           <p className="export-note">Poste pelo <strong>x.com no navegador</strong>. O app do X pode remover a transparência.</p>
+          {exportReady && (
+            <div className="android-tip" role="status">
+              <strong>Antes de testar no Android</strong>
+              <p>Aguarde 2 minutos e confira por outra conta ou após reiniciar o X. Se o feed ainda mostrar tudo, alterne em <b>Configurações e privacidade → Acessibilidade, exibição e idiomas → Uso de dados</b> as opções <b>Economia de dados</b> e <b>Imagens em alta qualidade</b>.</p>
+            </div>
+          )}
         </div>
       </section>
 
