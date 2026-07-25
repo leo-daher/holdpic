@@ -9,6 +9,13 @@ import {
   useRef,
   useState,
 } from "react";
+import {
+  AnalyticsConsent,
+  enableAnalytics,
+  getAnalyticsConsent,
+  saveAnalyticsConsent,
+  trackEvent,
+} from "../src/analytics";
 
 type Tool = "color" | "hide" | "reveal";
 type PreviewMode = "feed" | "reveal";
@@ -54,6 +61,11 @@ export default function Home() {
   const [hiddenPercent, setHiddenPercent] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [analyticsConsent, setAnalyticsConsent] = useState<AnalyticsConsent | null>(() => getAnalyticsConsent());
+
+  useEffect(() => {
+    if (analyticsConsent === "granted") void enableAnalytics();
+  }, [analyticsConsent]);
 
   const renderPreview = useCallback(
     (forcedMode?: PreviewMode) => {
@@ -124,6 +136,12 @@ export default function Home() {
         setMode("feed");
         setTool("color");
         setHiddenPercent(0);
+        trackEvent("image_upload", {
+          file_type: file.type || "unknown",
+          file_size_mb: Number((file.size / 1_000_000).toFixed(1)),
+          image_width: img.naturalWidth,
+          image_height: img.naturalHeight,
+        });
         URL.revokeObjectURL(url);
         requestAnimationFrame(() => renderPreview("feed"));
       };
@@ -168,6 +186,7 @@ export default function Home() {
     }
     updateHiddenPercent();
     renderPreview();
+    trackEvent("color_select", { tolerance });
   };
 
   const paintMask = (x: number, y: number, value: 0 | 1) => {
@@ -215,6 +234,31 @@ export default function Home() {
     maskRef.current?.fill(0);
     updateHiddenPercent();
     renderPreview();
+    trackEvent("mask_clear");
+  };
+
+  const selectTool = (nextTool: Tool) => {
+    setTool(nextTool);
+    trackEvent("tool_select", { tool: nextTool });
+  };
+
+  const selectPreviewMode = (nextMode: PreviewMode) => {
+    setMode(nextMode);
+    trackEvent("preview_mode", { mode: nextMode });
+  };
+
+  const startHoldTest = () => {
+    setHolding(true);
+    trackEvent("hold_test", { hidden_percent: hiddenPercent });
+  };
+
+  const chooseAnalyticsConsent = async (value: AnalyticsConsent) => {
+    saveAnalyticsConsent(value);
+    setAnalyticsConsent(value);
+    if (value === "granted") {
+      await enableAnalytics();
+      trackEvent("analytics_consent", { choice: "granted" });
+    }
   };
 
   const exportPng = async () => {
@@ -252,6 +296,11 @@ export default function Home() {
       link.download = `holdpic-${fileName.replace(/\.[^.]+$/, "") || "reveal"}.png`;
       link.href = URL.createObjectURL(blob);
       link.click();
+      trackEvent("png_export", {
+        hidden_percent: hiddenPercent,
+        export_width: width,
+        export_height: height,
+      });
       setTimeout(() => URL.revokeObjectURL(link.href), 1000);
     } finally {
       setExporting(false);
@@ -303,9 +352,9 @@ export default function Home() {
               <button className="text-button" onClick={clearMask} disabled={!imageReady}>Limpar</button>
             </div>
             <div className="tool-grid">
-              <button className={tool === "color" ? "active" : ""} onClick={() => setTool("color")}><span>◉</span>Cor</button>
-              <button className={tool === "hide" ? "active" : ""} onClick={() => setTool("hide")}><span>✦</span>Esconder</button>
-              <button className={tool === "reveal" ? "active" : ""} onClick={() => setTool("reveal")}><span>◇</span>Revelar</button>
+              <button className={tool === "color" ? "active" : ""} onClick={() => selectTool("color")}><span>◉</span>Cor</button>
+              <button className={tool === "hide" ? "active" : ""} onClick={() => selectTool("hide")}><span>✦</span>Esconder</button>
+              <button className={tool === "reveal" ? "active" : ""} onClick={() => selectTool("reveal")}><span>◇</span>Revelar</button>
             </div>
             {tool === "color" ? (
               <div className="control-block">
@@ -338,8 +387,8 @@ export default function Home() {
         <div className="preview-column">
           <div className="preview-topbar">
             <div className="preview-switch" aria-label="Modo de preview">
-              <button className={mode === "feed" ? "active" : ""} onClick={() => setMode("feed")}>No feed</button>
-              <button className={mode === "reveal" ? "active" : ""} onClick={() => setMode("reveal")}>Revelada</button>
+              <button className={mode === "feed" ? "active" : ""} onClick={() => selectPreviewMode("feed")}>No feed</button>
+              <button className={mode === "reveal" ? "active" : ""} onClick={() => selectPreviewMode("reveal")}>Revelada</button>
             </div>
             <span className="privacy">● Processado no seu dispositivo</span>
           </div>
@@ -370,7 +419,7 @@ export default function Home() {
           <button
             className="hold-button"
             disabled={!imageReady}
-            onPointerDown={() => setHolding(true)}
+            onPointerDown={startHoldTest}
             onPointerUp={() => setHolding(false)}
             onPointerLeave={() => setHolding(false)}
             onPointerCancel={() => setHolding(false)}
@@ -404,6 +453,18 @@ export default function Home() {
         <p>Seu arquivo nunca sai do seu dispositivo.</p>
         <span><a href="./privacy.html">Privacidade</a> · Feito para criar surpresa, não enganar.</span>
       </footer>
+      {analyticsConsent === null && (
+        <aside className="consent-banner" aria-label="Preferências de métricas">
+          <div>
+            <strong>Métricas para melhorar o HoldPic</strong>
+            <p>O Firebase Analytics mede visitas, origem e cliques. Sua imagem e o nome do arquivo nunca são enviados. <a href="./privacy.html">Saiba mais</a>.</p>
+          </div>
+          <div className="consent-actions">
+            <button className="consent-essential" onClick={() => void chooseAnalyticsConsent("denied")}>Somente essenciais</button>
+            <button className="consent-accept" onClick={() => void chooseAnalyticsConsent("granted")}>Aceitar métricas</button>
+          </div>
+        </aside>
+      )}
     </main>
   );
 }
